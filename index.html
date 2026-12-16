@@ -1953,7 +1953,7 @@ var CHESS = (function () {
   }
 
   function doExit() {
-    if (S.history.length && !S.result) {
+    if (S.phase === 'game') {
       showDialog({
         kind: 'exitAsk',
         title: t('exit'),
