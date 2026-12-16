@@ -1,6 +1,6 @@
 'use strict';
 // Change RELEASE when the app shell changes. Cache names are isolated per app path.
-const RELEASE = '3';
+const RELEASE = '4';
 const PREFIX = `chess-pwa:${self.registration.scope}:`;
 const CACHE = PREFIX + RELEASE;
 const APP = new URL(self.registration.scope);
