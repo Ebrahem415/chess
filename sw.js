@@ -1,10 +1,10 @@
 'use strict';
 // Change RELEASE when the app shell changes. Cache names are isolated per app path.
-const RELEASE = '4';
+const RELEASE = '5';
 const PREFIX = `chess-pwa:${self.registration.scope}:`;
 const CACHE = PREFIX + RELEASE;
 const APP = new URL(self.registration.scope);
-const SHELL = ['index.html', 'manifest.webmanifest', 'install.js', 'icon-192.png', 'icon-512.png'];
+const SHELL = ['index.html', 'manifest.webmanifest', 'install.js', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 const assetURLs = new Set(SHELL.map(path => new URL(path, APP).href));
 const indexURL = new URL('index.html', APP).href;
 self.addEventListener('install', event => {
