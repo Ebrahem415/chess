@@ -8,7 +8,12 @@
 <title>Chess</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png" type="image/png">
-<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+<link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Chess">
 <script src="./install.js" defer></script>
 <style>
 :root {
@@ -461,6 +466,182 @@ body.playing .topbar { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation-duration: 1.6s; }
+  .confetti { display: none !important; }
+  .result, .result-card { animation: none !important; }
+}
+
+/* ---------- safe areas (iPhone notch and home bar) ---------- */
+.app {
+  padding: max(18px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(30px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+}
+.game {
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+}
+
+/* ---------- move list (desktop side panel) ---------- */
+.moves-panel {
+  display: none;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.mp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  font-size: 11.5px;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-2);
+}
+.mp-head .mp-sub { text-transform: none; letter-spacing: 0; font-size: 11.5px; color: #6b7484; }
+.move-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.move-list li {
+  display: grid;
+  grid-template-columns: 2.2em 1fr 1fr;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.move-list li:nth-child(odd) { background: rgba(255, 255, 255, .028); }
+.move-list .mv-no { color: #5f6878; }
+.move-list .mv-w, .move-list .mv-b { color: var(--text); }
+.move-list .mv-empty { display: block; color: var(--muted); padding: 12px 8px; }
+
+/* ---------- result screen ---------- */
+.result {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(6, 8, 11, .8);
+  backdrop-filter: blur(4px);
+  animation: result-in .22s ease-out;
+}
+@keyframes result-in { from { opacity: 0; } to { opacity: 1; } }
+.result-card {
+  position: relative;
+  width: min(400px, 100%);
+  padding: 26px 22px 20px;
+  border-radius: 20px;
+  text-align: center;
+  overflow: hidden;
+  background: linear-gradient(180deg, #1b202b, #14171e);
+  border: 1px solid var(--line);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .65);
+  animation: card-in .3s cubic-bezier(.2, .9, .3, 1.08);
+}
+@keyframes card-in {
+  from { transform: translateY(12px) scale(.95); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.result.win .result-card { border-color: rgba(91, 140, 255, .5); background: linear-gradient(180deg, #1e2638, #14171e); }
+.result.lose .result-card { border-color: #252b36; background: linear-gradient(180deg, #15181f, #0e1116); }
+.result-icon { font-size: 42px; line-height: 1; }
+.result-title { margin: 10px 0 6px; font-size: 22px; font-weight: 700; }
+.result.win .result-title { color: #d6e2ff; }
+.result.lose .result-title { color: #c2c9d6; }
+.result.draw .result-title, .result.info .result-title { color: var(--text); }
+.result-text { margin: 0 0 18px; color: var(--muted); font-size: 13.5px; line-height: 1.65; }
+.result-actions { display: flex; gap: 8px; }
+.result-actions .btn { flex: 1 1 0; padding: 11px 10px; font-size: 13.5px; }
+.result-close {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #6b7484;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+.result-close:hover { background: rgba(255, 255, 255, .06); color: var(--text); }
+.confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.confetti i {
+  position: absolute;
+  top: -16px;
+  width: 7px;
+  height: 12px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: confetti-fall 2.4s linear 3;
+}
+@keyframes confetti-fall {
+  0% { transform: translate3d(0, -16px, 0) rotate(0deg); opacity: 0; }
+  8% { opacity: .95; }
+  100% { transform: translate3d(var(--dx, 0px), 360px, 0) rotate(560deg); opacity: 0; }
+}
+
+/* ---------- install steps (iPhone) ---------- */
+.install-steps {
+  margin: 0 0 16px;
+  padding: 0 0 0 18px;
+  text-align: start;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+[dir="rtl"] .install-steps { padding: 0 18px 0 0; }
+.install-steps li { margin: 3px 0; }
+.install-steps b { color: var(--text); font-weight: 600; }
+
+/* ---------- desktop: large dedicated layout ---------- */
+.game.wide {
+  display: grid;
+  grid-template-columns: var(--bs, 560px) minmax(280px, 340px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "capstop status"
+    "board   moves"
+    "capsbot actions";
+  align-content: center;
+  align-items: stretch;
+  justify-content: center;
+  gap: 12px 26px;
+  padding: 26px 30px;
+}
+.game.wide #capsTop { grid-area: capstop; width: auto; align-self: end; }
+.game.wide .status { grid-area: status; width: auto; min-height: 54px; padding: 12px 14px; font-size: 14.5px; }
+.game.wide .status .sub { font-size: 12.5px; }
+.game.wide .board-wrap { grid-area: board; width: var(--bs, 560px); align-self: start; }
+.game.wide #capsBottom { grid-area: capsbot; width: auto; align-self: start; }
+.game.wide .moves-panel { grid-area: moves; display: flex; }
+.game.wide .actions { grid-area: actions; width: auto; align-self: end; }
+.game.wide .actions .btn { padding: 12px 10px; font-size: 13.5px; }
+.game.wide .caps { font-size: 18px; }
+.game.wide .board { border-radius: 12px; }
+.game.wide .result-card { width: min(440px, 100%); }
+
+@media (min-width: 1000px) {
+  .app { max-width: 760px; padding-top: max(40px, env(safe-area-inset-top)); padding-bottom: max(56px, env(safe-area-inset-bottom)); }
+  .brand { font-size: 18px; }
+  .brand .mark { width: 26px; height: 26px; font-size: 16px; }
+  .tagline { font-size: 15px; }
+  .panel { padding: 18px; border-radius: 15px; gap: 14px; }
+  .help { font-size: 13.5px; }
+  .seg.wide button { padding: 12px; font-size: 15px; }
+  .btn.big { padding: 14px 18px; font-size: 15.5px; }
+  .room-code { font-size: 34px; }
 }
 </style>
 </head>
@@ -558,6 +739,22 @@ body.playing .topbar { display: none; }
       <button type="button" class="btn primary" id="newBtn" data-i18n="newGame"></button>
       <button type="button" class="btn" id="exitBtn" data-i18n="exit"></button>
     </div>
+
+    <div class="moves-panel" id="movesPanel">
+      <div class="mp-head"><span data-i18n="moves"></span><span class="mp-sub" id="movesSub"></span></div>
+      <ol class="move-list" id="moveList"></ol>
+    </div>
+    <div class="result" id="result" hidden>
+      <div class="result-card" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+        <div class="confetti" id="resultConfetti" aria-hidden="true"></div>
+        <button type="button" class="result-close" id="resultClose" aria-label="Close">&#10005;</button>
+        <div class="result-icon" id="resultIcon" aria-hidden="true"></div>
+        <h2 class="result-title" id="resultTitle"></h2>
+        <p class="result-text" id="resultText"></p>
+        <div class="result-actions" id="resultActions"></div>
+      </div>
+    </div>
+
     <div class="promo" id="promo" hidden>
       <div class="promo-card">
         <h2 data-i18n="promoteTo"></h2>
@@ -1117,6 +1314,14 @@ var CHESS = (function () {
       promoteTo: 'Promote to',
       played: '{0} played {1}',
       langBtn: '\u0639\u0631\u0628\u064A',
+      moves: 'Moves', noMoves: 'No moves yet',
+      resultWinTitle: 'You win!', resultWinText: 'Well played. Same again?',
+      resultLoseTitle: 'You lost', resultLoseText: 'Hard luck. The next one is yours.',
+      resultDrawTitle: 'Draw', resultDrawText: 'A fair result.',
+      resultResignWinTitle: 'Your friend resigned', resultResignWinText: 'You win. Offer a rematch?',
+      resultResignLoseTitle: 'You resigned', resultResignLoseText: 'Start a new game whenever you are ready.',
+      resultLeftTitle: 'Your friend left', resultLeftText: 'The game stopped here.',
+      resultWins: '{0} wins', seeBoard: 'View board', close: 'Close',
       pn1: 'Pawn', pn2: 'Knight', pn3: 'Bishop', pn4: 'Rook', pn5: 'Queen', pn6: 'King'
     },
     ar: {
@@ -1175,6 +1380,14 @@ var CHESS = (function () {
       promoteTo: 'الترقية إلى',
       played: '{0} لعب {1}',
       langBtn: 'EN',
+      moves: 'النقلات', noMoves: 'مفيش نقلات لسه',
+      resultWinTitle: 'إنت كسبت!', resultWinText: 'لعب حلو. نعيد؟',
+      resultLoseTitle: 'إنت خسرت', resultLoseText: 'معلش، المرة الجاية ليك.',
+      resultDrawTitle: 'تعادل', resultDrawText: 'نتيجة عادلة.',
+      resultResignWinTitle: 'صاحبك استسلم', resultResignWinText: 'إنت كسبت. تعزمه على لعبة تانية؟',
+      resultResignLoseTitle: 'إنت استسلمت', resultResignLoseText: 'ابدأ لعبة جديدة وقت ما تحب.',
+      resultLeftTitle: 'صاحبك خرج', resultLeftText: 'اللعبة وقفت هنا.',
+      resultWins: '{0} كسب', seeBoard: 'شوف الرقعة', close: 'إغلاق',
       pn1: 'بيدق', pn2: 'حصان', pn3: 'فيل', pn4: 'رخ', pn5: 'وزير', pn6: 'ملك'
     }
   };
@@ -1220,6 +1433,16 @@ var CHESS = (function () {
   var dlgTitleEl = document.getElementById('dlgTitle');
   var dlgTextEl = document.getElementById('dlgText');
   var dlgActionsEl = document.getElementById('dlgActions');
+  var movesPanelEl = document.getElementById('movesPanel');
+  var moveListEl = document.getElementById('moveList');
+  var movesSubEl = document.getElementById('movesSub');
+  var resultEl = document.getElementById('result');
+  var resultIconEl = document.getElementById('resultIcon');
+  var resultTitleEl = document.getElementById('resultTitle');
+  var resultTextEl = document.getElementById('resultText');
+  var resultActionsEl = document.getElementById('resultActions');
+  var resultConfettiEl = document.getElementById('resultConfetti');
+  var resultCloseBtn = document.getElementById('resultClose');
 
   /* ---------------- state ---------------- */
   var S = {
@@ -1294,10 +1517,20 @@ var CHESS = (function () {
     if (w > 0) boardEl.style.setProperty('--sq', (w / 8) + 'px');
   }
 
+  function wideLayout() { return window.innerWidth >= 1000 && window.innerHeight >= 560; }
+
   function layout() {
     var w = window.innerWidth, h = window.innerHeight;
-    var size = Math.min(w - 18, h - 148, 760);
-    if (size < 200) size = Math.max(180, Math.min(w - 12, h - 130));
+    var wide = wideLayout();
+    gameEl.classList.toggle('wide', wide);
+    var size;
+    if (wide) {
+      size = Math.min(h - 110, w - 430, 860);
+      if (size < 340) size = Math.max(300, Math.min(h - 100, w - 420));
+    } else {
+      size = Math.min(w - 18, h - 148, 760);
+      if (size < 200) size = Math.max(180, Math.min(w - 12, h - 130));
+    }
     gameEl.style.setProperty('--bs', Math.round(size) + 'px');
     sizeBoard();
   }
@@ -1436,6 +1669,26 @@ var CHESS = (function () {
     undoBtn.disabled = S.mode === 'online' || !S.history.length;
     resignBtn.hidden = S.mode !== 'online';
     resignBtn.disabled = !S.result ? false : true;
+    renderMoves();
+  }
+
+  function escHtml(str) {
+    return String(str).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  function renderMoves() {
+    if (!moveListEl) return;
+    var html = '';
+    for (var i = 0; i < S.history.length; i += 2) {
+      html += '<li><span class="mv-no">' + ((i / 2) + 1) + '.</span>' +
+        '<span class="mv-w">' + escHtml(S.history[i].san) + '</span>' +
+        '<span class="mv-b">' + (S.history[i + 1] ? escHtml(S.history[i + 1].san) : '') + '</span></li>';
+    }
+    moveListEl.innerHTML = html || '<li class="mv-empty">' + escHtml(t('noMoves')) + '</li>';
+    moveListEl.scrollTop = moveListEl.scrollHeight;
+    if (movesSubEl) movesSubEl.textContent = (S.mode === 'online' && NET.code) ? displayCode(NET.code) : '';
   }
 
   function renderCaptures() {
@@ -1548,6 +1801,96 @@ var CHESS = (function () {
     if (focusEl) { try { focusEl.focus(); } catch (e) {} }
   }
 
+  /* ---------------- result screen (win / lose / draw) ---------------- */
+  var resultTimer = 0;
+
+  function resultView() {
+    var r = S.result;
+    if (!r) return null;
+    if (r.kind === 'resign') {
+      if (r.key === 'resignedYou') {
+        return { tone: 'lose', icon: '\uD83C\uDFF3', title: t('resultResignLoseTitle'), text: t('resultResignLoseText'), buttons: [rematchSpec(), seeSpec()] };
+      }
+      return { tone: 'win', icon: '\uD83E\uDD1D', title: t('resultResignWinTitle'), text: t('resultResignWinText'), buttons: [rematchSpec(), seeSpec()] };
+    }
+    if (r.kind === 'abort') {
+      return { tone: 'info', icon: '\uD83D\uDCF6', title: t('resultLeftTitle'), text: t('resultLeftText'),
+        buttons: [{ label: t('exit'), primary: true, act: function () { hideResult(); leaveGame(); } }, seeSpec()] };
+    }
+    if (r.kind === 'mate') {
+      if (S.mode === 'online' || S.mode === 'alone') {
+        if (r.key === 'mateYou') {
+          return { tone: 'win', icon: '\uD83C\uDFC6', title: t('resultWinTitle'), text: t('resultWinText'), buttons: [rematchSpec(), seeSpec()] };
+        }
+        return { tone: 'lose', icon: '\u265F', title: t('resultLoseTitle'), text: t('resultLoseText'), buttons: [rematchSpec(), seeSpec()] };
+      }
+      return { tone: 'win', icon: '\uD83C\uDFC6', title: t('resultWins', t(r.key === 'mateWhite' ? 'white' : 'black')), text: t('resultWinText'), buttons: [rematchSpec(), seeSpec()] };
+    }
+    return { tone: 'draw', icon: '\uD83E\uDD1D', title: t('resultDrawTitle'), text: t(r.key), buttons: [rematchSpec(), seeSpec()] };
+  }
+
+  function rematchSpec() {
+    return { label: t('newGame'), primary: true, act: function () { hideResult(); doNewGame(); } };
+  }
+
+  function seeSpec() {
+    return { label: t('seeBoard'), act: function () { hideResult(); } };
+  }
+
+  function buildConfetti() {
+    if (!resultConfettiEl) return;
+    resultConfettiEl.innerHTML = '';
+    var colors = ['#5b8cff', '#8fb4ff', '#ffd166', '#ef476f', '#06d6a0', '#f8fafc'];
+    for (var i = 0; i < 18; i++) {
+      var bit = document.createElement('i');
+      var left = (i / 18) * 100 + (Math.random() * 4 - 2);
+      bit.style.left = Math.max(2, Math.min(96, left)) + '%';
+      bit.style.background = colors[i % colors.length];
+      bit.style.animationDelay = (Math.random() * 1.2).toFixed(2) + 's';
+      bit.style.setProperty('--dx', (Math.random() * 40 - 20).toFixed(0) + 'px');
+      resultConfettiEl.appendChild(bit);
+    }
+  }
+
+  function showResult() {
+    var v = resultView();
+    if (!v) { hideResult(); return; }
+    resultEl.className = 'result ' + v.tone;
+    resultIconEl.textContent = v.icon;
+    resultTitleEl.textContent = v.title;
+    resultTextEl.textContent = v.text;
+    resultCloseBtn.setAttribute('aria-label', t('close'));
+    resultActionsEl.innerHTML = '';
+    (v.buttons || []).forEach(function (b) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn' + (b.primary ? ' primary' : '');
+      btn.textContent = b.label;
+      btn.addEventListener('click', b.act);
+      resultActionsEl.appendChild(btn);
+    });
+    if (v.tone === 'win') buildConfetti(); else resultConfettiEl.innerHTML = '';
+    resultEl.hidden = false;
+    var focusEl = resultActionsEl.querySelector('.primary');
+    if (focusEl) { try { focusEl.focus(); } catch (e) {} }
+  }
+
+  function hideResult() {
+    clearTimeout(resultTimer);
+    resultTimer = 0;
+    if (resultEl) resultEl.hidden = true;
+  }
+
+  function scheduleResult(delay) {
+    clearTimeout(resultTimer);
+    resultTimer = 0;
+    if (!S.result) { if (resultEl) resultEl.hidden = true; return; }
+    resultTimer = setTimeout(function () {
+      resultTimer = 0;
+      if (S.result) showResult();
+    }, delay == null ? 420 : delay);
+  }
+
   /* ---------------- game logic ---------------- */
   function clearSelection() {
     S.selected = -1;
@@ -1652,6 +1995,7 @@ var CHESS = (function () {
     updateResult();
     render();
     animateMove({ from: from, to: to, mover: mover, captured: captured || 0, capSq: capSq, ep: ep, rook: rook, promo: promo }, 240);
+    scheduleResult(470);
     if (opts.send && S.mode === 'online') netSend({ t: 'move', m: move, n: n, fen: S.pos.getFEN() });
     if (S.mode === 'alone' && !opts.ai) scheduleAI();
   }
@@ -1704,6 +2048,7 @@ var CHESS = (function () {
       S.pos.unmakeMove();
     }
     S.result = null;
+    hideResult();
     S.lastMove = S.history.length ? S.history[S.history.length - 1].move : null;
     clearSelection();
     S.promo = null;
@@ -1725,6 +2070,7 @@ var CHESS = (function () {
     S.result = null;
     S.promo = null;
     promoEl.hidden = true;
+    hideResult();
     buildBoard();
     render();
     layout();
@@ -1942,6 +2288,7 @@ var CHESS = (function () {
         netSend({ t: 'resign' });
         S.result = { kind: 'resign', key: 'resignedYou' };
         render();
+        scheduleResult(200);
       }
     });
   }
@@ -1950,6 +2297,7 @@ var CHESS = (function () {
     if (S.result) return;
     S.result = { kind: 'resign', key: 'resignedFriend' };
     render();
+    scheduleResult(320);
   }
 
   function doExit() {
@@ -1974,6 +2322,7 @@ var CHESS = (function () {
     S.newReq = 0;
     inReqId = 0;
     hideDialog();
+    hideResult();
     var was = S.mode;
     stopNet();
     abortAI();
@@ -2237,6 +2586,7 @@ var CHESS = (function () {
     clearSelection();
     updateResult();
     render();
+    scheduleResult(250);
   }
 
   function onConnClose() {
@@ -2246,6 +2596,7 @@ var CHESS = (function () {
     if (S.phase === 'game' && !S.result) {
       S.result = { kind: 'abort', key: 'friendLeft' };
       render();
+      scheduleResult(350);
     }
     NET.open = false;
     setHint(onlineHint, t('friendLeft'), true);
@@ -2411,6 +2762,7 @@ var CHESS = (function () {
   undoBtn.addEventListener('click', undo);
   resignBtn.addEventListener('click', doResign);
   exitBtn.addEventListener('click', doExit);
+  resultCloseBtn.addEventListener('click', hideResult);
   langBtn.addEventListener('click', function () {
     lang = lang === 'en' ? 'ar' : 'en';
     try { localStorage.setItem('chess.lang', lang); } catch (e) {}
@@ -2476,6 +2828,7 @@ var CHESS = (function () {
       buildBoard();
       updateResult();
       render();
+      scheduleResult(120);
     },
     startOffline: startOffline,
     startAlone: startAlone,
@@ -2517,7 +2870,23 @@ var CHESS = (function () {
       return true;
     },
     pendingNewGame: function () { return S.newReq || 0; },
-    netSend: netSend
+    netSend: netSend,
+    netData: onData,
+    resign: doResign,
+    friendResign: onFriendResign,
+    newGameAsk: doNewGame,
+    resultVisible: function () { return !resultEl.hidden; },
+    resultInfo: function () {
+      if (resultEl.hidden) return null;
+      return {
+        tone: resultEl.className.replace(/^result\s*/, ''),
+        title: resultTitleEl.textContent,
+        text: resultTextEl.textContent,
+        buttons: Array.prototype.map.call(resultActionsEl.children, function (b) { return b.textContent; })
+      };
+    },
+    wide: function () { return gameEl.classList.contains('wide'); },
+    movesPanel: function () { return movesPanelEl ? getComputedStyle(movesPanelEl).display : 'none'; }
   };
 
   /* ---------------- init ---------------- */
