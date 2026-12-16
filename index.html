@@ -422,6 +422,43 @@ body.playing .topbar { display: none; }
 .promo-opts button.w { color: #f7f9fc; }
 .promo-opts button.b { color: #11151c; background: #c8d2e0; border-color: #c8d2e0; }
 
+/* ---------- in-app dialogs ---------- */
+.dlg {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 8, 11, .74);
+  display: grid;
+  place-items: center;
+  z-index: 40;
+  backdrop-filter: blur(3px);
+  padding: 18px;
+}
+.dlg-card {
+  width: min(330px, 100%);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px 18px 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .6);
+  text-align: center;
+}
+.dlg-title {
+  margin: 0 0 8px;
+  font-size: 15.5px;
+  font-weight: 650;
+  color: var(--text);
+}
+.dlg-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.dlg-actions { display: flex; gap: 8px; margin-top: 16px; }
+.dlg-actions .btn { flex: 1 1 0; padding: 10px 10px; font-size: 13px; }
+.dlg-actions .btn:only-child { flex: 0 0 auto; min-width: 128px; margin: 0 auto; }
+.dlg-actions .btn:focus-visible { outline: 2px solid rgba(255, 255, 255, .55); outline-offset: 2px; }
+
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation-duration: 1.6s; }
 }
@@ -525,6 +562,13 @@ body.playing .topbar { display: none; }
       <div class="promo-card">
         <h2 data-i18n="promoteTo"></h2>
         <div class="promo-opts" id="promoOpts"></div>
+      </div>
+    </div>
+    <div class="dlg" id="dlg" hidden>
+      <div class="dlg-card" role="dialog" aria-modal="true" aria-labelledby="dlgTitle" aria-describedby="dlgText">
+        <h2 class="dlg-title" id="dlgTitle"></h2>
+        <p class="dlg-text" id="dlgText"></p>
+        <div class="dlg-actions" id="dlgActions"></div>
       </div>
     </div>
   </section>
@@ -1061,6 +1105,15 @@ var CHESS = (function () {
       confirmNew: 'Start a new game? This one ends.',
       confirmResign: 'Resign this game?',
       confirmExit: 'Leave the game?',
+      onlineNewAsk: 'Send a request to your friend? The game restarts when they agree.',
+      sendRequest: 'Send request',
+      waitingApprove: 'Waiting for your friend to agree\u2026',
+      cancelRequest: 'Cancel request',
+      friendWantsNew: 'Your friend wants to start a new game.',
+      agree: 'Agree', decline: 'No',
+      friendDeclinedNew: 'Your friend said no to the new game.',
+      requestCancelled: 'Your friend cancelled the new game request.',
+      ok: 'OK',
       promoteTo: 'Promote to',
       played: '{0} played {1}',
       langBtn: '\u0639\u0631\u0628\u064A',
@@ -1110,6 +1163,15 @@ var CHESS = (function () {
       confirmNew: 'نبدأ لعبة جديدة؟ اللعبة دي تخلص.',
       confirmResign: 'تستسلم من اللعبة دي؟',
       confirmExit: 'تخرج من اللعبة؟',
+      onlineNewAsk: 'نبعت طلب لصاحبك؟ اللعبة هتبدأ من الأول لما يوافق.',
+      sendRequest: 'ابعت الطلب',
+      waitingApprove: 'مستني موافقة صاحبك…',
+      cancelRequest: 'إلغاء الطلب',
+      friendWantsNew: 'صاحبك عايز يبدأ لعبة جديدة.',
+      agree: 'موافق', decline: 'لأ',
+      friendDeclinedNew: 'صاحبك رفض اللعبة الجديدة.',
+      requestCancelled: 'صاحبك لغى طلب اللعبة الجديدة.',
+      ok: 'تمام',
       promoteTo: 'الترقية إلى',
       played: '{0} لعب {1}',
       langBtn: 'EN',
@@ -1154,6 +1216,10 @@ var CHESS = (function () {
   var roomHintText = document.getElementById('roomHintText');
   var onlineHint = document.getElementById('onlineHint');
   var codeInput = document.getElementById('codeInput');
+  var dlgEl = document.getElementById('dlg');
+  var dlgTitleEl = document.getElementById('dlgTitle');
+  var dlgTextEl = document.getElementById('dlgText');
+  var dlgActionsEl = document.getElementById('dlgActions');
 
   /* ---------------- state ---------------- */
   var S = {
@@ -1171,7 +1237,8 @@ var CHESS = (function () {
     targetInfo: {},
     lastMove: null,
     result: null,         /* {kind, key, args} */
-    promo: null
+    promo: null,
+    newReq: 0             /* online: id of the new-game request we are waiting on */
   };
   var aloneSide = 'w';    /* side picked on the setup screen for alone mode */
   try {
@@ -1364,6 +1431,7 @@ var CHESS = (function () {
     }
     renderCaptures();
     renderStatus();
+    newBtn.disabled = !!S.newReq;
     undoBtn.hidden = S.mode === 'online';
     undoBtn.disabled = S.mode === 'online' || !S.history.length;
     resignBtn.hidden = S.mode !== 'online';
@@ -1437,6 +1505,47 @@ var CHESS = (function () {
     statusEl.classList.toggle('over', !!S.result);
     statusMain.textContent = statusText();
     statusSub.textContent = statusSubText();
+  }
+
+  /* ---------------- in-app dialogs (no browser popups) ---------------- */
+  var dlgChoice = null;
+  var dlgKind = '';
+  var inReqId = 0;
+  var NEWREQ = 0;
+
+  function hideDialog() {
+    dlgChoice = null;
+    dlgKind = '';
+    dlgEl.hidden = true;
+  }
+
+  function showDialog(opts) {
+    dlgKind = opts.kind || '';
+    dlgTitleEl.textContent = opts.title || '';
+    dlgTitleEl.hidden = !opts.title;
+    dlgTextEl.textContent = opts.text || '';
+    dlgTextEl.hidden = !opts.text;
+    dlgActionsEl.innerHTML = '';
+    var buttons = opts.buttons || [];
+    for (var i = 0; i < buttons.length; i++) {
+      (function (b) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn' + (b.primary ? ' primary' : '');
+        btn.textContent = b.label;
+        btn.addEventListener('click', function () {
+          var fn = dlgChoice;
+          var value = b.value;
+          hideDialog();
+          if (fn) fn(value);
+        });
+        dlgActionsEl.appendChild(btn);
+      })(buttons[i]);
+    }
+    dlgChoice = opts.onChoose || null;
+    dlgEl.hidden = false;
+    var focusEl = dlgActionsEl.querySelector('.primary') || dlgActionsEl.firstChild;
+    if (focusEl) { try { focusEl.focus(); } catch (e) {} }
   }
 
   /* ---------------- game logic ---------------- */
@@ -1683,19 +1792,158 @@ var CHESS = (function () {
     enterFocus();
   }
 
+  function onlineLinked() { return !!(NET.open && NET.conn && NET.conn.open); }
+
   function doNewGame() {
     if (S.phase !== 'game') return;
-    if (S.history.length && !S.result && !window.confirm(t('confirmNew'))) return;
+    if (S.mode === 'online') {
+      /* Online: a new game only starts when the friend agrees. */
+      if (S.newReq || inReqId) return;
+      if (!onlineLinked()) { newGame(); return; }
+      showDialog({
+        kind: 'newAsk',
+        title: t('newGame'),
+        text: t('onlineNewAsk'),
+        buttons: [
+          { label: t('sendRequest'), value: 1, primary: true },
+          { label: t('cancel'), value: 0 }
+        ],
+        onChoose: function (v) { if (v) requestNewGame(); }
+      });
+      return;
+    }
+    if (S.history.length && !S.result) {
+      showDialog({
+        kind: 'newAsk',
+        title: t('newGame'),
+        text: t('confirmNew'),
+        buttons: [
+          { label: t('newGame'), value: 1, primary: true },
+          { label: t('cancel'), value: 0 }
+        ],
+        onChoose: function (v) { if (v) newGame(); }
+      });
+      return;
+    }
     newGame();
-    if (S.mode === 'online') netSend({ t: 'newgame' });
+  }
+
+  function requestNewGame() {
+    var id = ++NEWREQ;
+    S.newReq = id;
+    if (!netSend({ t: 'newgame-req', id: id })) { S.newReq = 0; render(); return; }
+    render();
+    showDialog({
+      kind: 'newWait',
+      title: t('newGame'),
+      text: t('waitingApprove'),
+      buttons: [{ label: t('cancelRequest'), value: 0 }],
+      onChoose: function () {
+        if (S.newReq !== id) return;
+        S.newReq = 0;
+        netSend({ t: 'newgame-cancel', id: id });
+        render();
+      }
+    });
+  }
+
+  function onNewGameRequest(msg) {
+    var id = msg.id || 0;
+    if (S.phase !== 'game') { netSend({ t: 'newgame-no', id: id }); return; }
+    if (S.newReq) {
+      /* Both players asked at the same moment: that is agreement. */
+      S.newReq = 0;
+      hideDialog();
+      newGame();
+      render();
+      return;
+    }
+    inReqId = id;
+    showDialog({
+      kind: 'newIn',
+      title: t('newGame'),
+      text: t('friendWantsNew'),
+      buttons: [
+        { label: t('agree'), value: 1, primary: true },
+        { label: t('decline'), value: 0 }
+      ],
+      onChoose: function (v) {
+        inReqId = 0;
+        if (v) { netSend({ t: 'newgame-ok', id: id }); newGame(); }
+        else netSend({ t: 'newgame-no', id: id });
+      }
+    });
+  }
+
+  function onNewGameAccepted() {
+    if (!S.newReq) return;
+    S.newReq = 0;
+    inReqId = 0;
+    hideDialog();
+    newGame();
+    render();
+  }
+
+  function onNewGameDeclined() {
+    if (!S.newReq) return;
+    S.newReq = 0;
+    render();
+    showDialog({
+      kind: 'newInfo',
+      title: t('newGame'),
+      text: t('friendDeclinedNew'),
+      buttons: [{ label: t('ok'), value: 1, primary: true }]
+    });
+  }
+
+  function onNewGameCancelled(msg) {
+    if (!inReqId || (msg.id && msg.id !== inReqId)) return;
+    inReqId = 0;
+    hideDialog();
+    showDialog({
+      kind: 'newInfo',
+      title: t('newGame'),
+      text: t('requestCancelled'),
+      buttons: [{ label: t('ok'), value: 1, primary: true }]
+    });
+  }
+
+  function onLegacyNewGame() {
+    if (S.phase !== 'game') return;
+    if (S.newReq) { S.newReq = 0; hideDialog(); newGame(); return; }
+    showDialog({
+      kind: 'newIn',
+      title: t('newGame'),
+      text: t('friendWantsNew'),
+      buttons: [
+        { label: t('agree'), value: 1, primary: true },
+        { label: t('decline'), value: 0 }
+      ],
+      onChoose: function (v) {
+        if (!v) return;
+        netSend({ t: 'newgame' });
+        newGame();
+      }
+    });
   }
 
   function doResign() {
     if (S.mode !== 'online' || S.result) return;
-    if (!window.confirm(t('confirmResign'))) return;
-    netSend({ t: 'resign' });
-    S.result = { kind: 'resign', key: 'resignedYou' };
-    render();
+    showDialog({
+      kind: 'resignAsk',
+      title: t('resign'),
+      text: t('confirmResign'),
+      buttons: [
+        { label: t('resign'), value: 1, primary: true },
+        { label: t('cancel'), value: 0 }
+      ],
+      onChoose: function (v) {
+        if (!v) return;
+        netSend({ t: 'resign' });
+        S.result = { kind: 'resign', key: 'resignedYou' };
+        render();
+      }
+    });
   }
 
   function onFriendResign() {
@@ -1704,13 +1952,28 @@ var CHESS = (function () {
     render();
   }
 
-  function onFriendNewGame() {
-    if (S.phase !== 'game') return;
-    newGame();
+  function doExit() {
+    if (S.history.length && !S.result) {
+      showDialog({
+        kind: 'exitAsk',
+        title: t('exit'),
+        text: t('confirmExit'),
+        buttons: [
+          { label: t('exit'), value: 1, primary: true },
+          { label: t('cancel'), value: 0 }
+        ],
+        onChoose: function (v) { if (v) leaveGame(); }
+      });
+      return;
+    }
+    leaveGame();
   }
 
-  function doExit() {
-    if (S.history.length && !S.result && !window.confirm(t('confirmExit'))) return;
+  function leaveGame() {
+    if (S.newReq) netSend({ t: 'newgame-cancel', id: S.newReq });
+    S.newReq = 0;
+    inReqId = 0;
+    hideDialog();
     var was = S.mode;
     stopNet();
     abortAI();
@@ -1927,7 +2190,11 @@ var CHESS = (function () {
       case 'syncreq': sendState(); break;
       case 'state': applyState(msg); break;
       case 'resign': onFriendResign(); break;
-      case 'newgame': onFriendNewGame(); break;
+      case 'newgame-req': onNewGameRequest(msg); break;
+      case 'newgame-ok': onNewGameAccepted(msg); break;
+      case 'newgame-no': onNewGameDeclined(msg); break;
+      case 'newgame-cancel': onNewGameCancelled(msg); break;
+      case 'newgame': onLegacyNewGame(); break;
     }
   }
 
@@ -1973,6 +2240,9 @@ var CHESS = (function () {
   }
 
   function onConnClose() {
+    if (dlgKind === 'newWait' || dlgKind === 'newIn') hideDialog();
+    S.newReq = 0;
+    inReqId = 0;
     if (S.phase === 'game' && !S.result) {
       S.result = { kind: 'abort', key: 'friendLeft' };
       render();
@@ -2229,7 +2499,25 @@ var CHESS = (function () {
     },
     layout: layout,
     undo: undo,
-    newGame: newGame
+    newGame: newGame,
+    dialog: function () {
+      if (dlgEl.hidden) return null;
+      return {
+        kind: dlgKind,
+        title: dlgTitleEl.hidden ? '' : dlgTitleEl.textContent,
+        text: dlgTextEl.textContent,
+        buttons: Array.prototype.map.call(dlgActionsEl.children, function (b) { return b.textContent; })
+      };
+    },
+    clickDialog: function (label) {
+      var btns = Array.prototype.slice.call(dlgActionsEl.children);
+      var b = typeof label === 'number' ? btns[label] : (label ? btns.filter(function (x) { return x.textContent === label; })[0] : btns[0]);
+      if (!b) throw new Error('no dialog button: ' + label);
+      b.click();
+      return true;
+    },
+    pendingNewGame: function () { return S.newReq || 0; },
+    netSend: netSend
   };
 
   /* ---------------- init ---------------- */
